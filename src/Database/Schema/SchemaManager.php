@@ -129,6 +129,31 @@ abstract class SchemaManager
         return DB::getSchemaBuilder()->getIndexes($table);
     }
 
+    protected static function getIndexes($table)
+    {
+        $pdo = DB::connection()->getPdo();
+
+        $connectionParams = [
+            'pdo' => $pdo,
+            'dbname' => DB::getDatabaseName(),
+            'driver' => 'pdo_mysql',
+        ];
+
+        $doctrineConnection = \Doctrine\DBAL\DriverManager::getConnection($connectionParams);
+        $schemaManager = $doctrineConnection->createSchemaManager();
+
+        $indexes = $schemaManager->listTableIndexes($table);
+
+        return collect($indexes)->map(function ($index) {
+            return [
+                'name' => $index->getName(),
+                'columns' => $index->getColumns(),
+                'type' => $index->isUnique() ? 'unique' : 'index',
+            ];
+        })->toArray();
+    }
+
+
     protected static function getColumnIndexes($table, $column)
     {
         return array_values(
@@ -137,8 +162,7 @@ abstract class SchemaManager
                     return in_array($column, $index['columns']);
                 })
                 ->toArray()
-);
-
+        );
     }
 
     protected static function getTableForeignKeys($table)
